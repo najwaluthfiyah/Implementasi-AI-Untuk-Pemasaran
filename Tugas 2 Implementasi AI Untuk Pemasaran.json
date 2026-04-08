@@ -1,0 +1,306 @@
+{
+  "name": "Tugas 2 Implementasi AI Untuk Pemasaran",
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "sendPhoto",
+        "chatId": "5157614170",
+        "binaryData": true,
+        "additionalFields": {}
+      },
+      "id": "6fbab6a8-72b6-40ba-8e70-1ed66e04c75f",
+      "name": "Kirim Hasil Generate",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        608,
+        144
+      ],
+      "webhookId": "3c147b26-1082-40ed-8c06-8e2a6e846cfa",
+      "credentials": {
+        "telegramApi": {
+          "id": "FVhZajNH13rNWUlS",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const inputData = $input.item.json;\n\nconst allImages = [inputData.img1, inputData.img2, inputData.img3, inputData.img4];\n\nconst cleanImages = allImages\n  .filter(url => url !== null && url !== undefined && url !== '')\n  .map((url, index) => ({\n    url: url,\n    index: index + 1\n  }));\n\nreturn cleanImages.map(item => ({ json: item }));"
+      },
+      "id": "310f53e7-d446-4ab7-8c58-3cddd6a62ee7",
+      "name": "Loop Image",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        112,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const responseData = $input.item.json;\n\nlet resultJson;\ntry {\n  if (typeof responseData.data.resultJson === 'string') {\n    resultJson = JSON.parse(responseData.data.resultJson);\n  } else {\n    resultJson = responseData.data.resultJson;\n  }\n} catch (e) {\n  resultJson = {};\n}\n\nconst resultUrls = resultJson.resultUrls || [];\n\nconst img1 = resultUrls[0] || null;\nconst img2 = resultUrls[1] || null;\nconst img3 = resultUrls[2] || null;\nconst img4 = resultUrls[3] || null;\n\nreturn [\n  {\n    json: {\n      img1,\n      img2,\n      img3,\n      img4\n    }\n  }\n];"
+      },
+      "id": "bb0c7440-6d4c-4b8b-8df6-876f9c06384b",
+      "name": "Format Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -128,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.kie.ai/api/v1/jobs/recordInfo?taskId={{ $('Mengirim Image').item.json.data.taskId }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Submit Text Prompt').item.json.api_key }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "dd77bbf9-7d42-4e2a-bf84-34fe9f362430",
+      "name": "Mendapatkan Status Generate",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -656,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 10
+      },
+      "id": "a1e7a837-35eb-4c03-9c3c-2513ccf56e9c",
+      "name": "Menunggu Proses",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -912,
+        160
+      ],
+      "webhookId": "wait-001"
+    },
+    {
+      "parameters": {
+        "path": "38f1cea0-82e9-4588-abc6-8f4381642be2",
+        "formTitle": "Generate Gambar Konten Otomatis",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "prompt",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "task_type",
+              "placeholder": "mj_txt2img"
+            },
+            {
+              "fieldLabel": "api_key",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "803e4fb2-9411-4760-93d1-81c95fff9a8b",
+      "name": "Submit Text Prompt",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.1,
+      "position": [
+        -1408,
+        160
+      ],
+      "webhookId": "38f1cea0-82e9-4588-abc6-8f4381642be2"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.data.state }}",
+              "value2": "success"
+            }
+          ]
+        }
+      },
+      "id": "3decf703-3a38-4f75-95ab-ae3a6334dbe7",
+      "name": "IF",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -416,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.kie.ai/api/v1/jobs/createTask",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.api_key }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={\n  \"model\": \"grok-imagine/text-to-image\",\n  \"input\": {\n    \"prompt\": \"{{ $('Submit Text Prompt').item.json.prompt }}\",\n    \"aspect_ratio\": \"3:2\"\n  }\n}",
+        "options": {}
+      },
+      "id": "0c3b8cec-1b88-4e12-9613-7db07029e8e0",
+      "name": "Mengirim Image",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1168,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "5e16e43d-a9e2-4fad-ba62-6bc4f8909184",
+      "name": "download gambar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        368,
+        144
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Loop Image": {
+      "main": [
+        [
+          {
+            "node": "download gambar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Result": {
+      "main": [
+        [
+          {
+            "node": "Loop Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mendapatkan Status Generate": {
+      "main": [
+        [
+          {
+            "node": "IF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Menunggu Proses": {
+      "main": [
+        [
+          {
+            "node": "Mendapatkan Status Generate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Submit Text Prompt": {
+      "main": [
+        [
+          {
+            "node": "Mengirim Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF": {
+      "main": [
+        [
+          {
+            "node": "Format Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Menunggu Proses",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mengirim Image": {
+      "main": [
+        [
+          {
+            "node": "Menunggu Proses",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "download gambar": {
+      "main": [
+        [
+          {
+            "node": "Kirim Hasil Generate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "a07a0edf-e490-4e33-bd69-4beb57c31ea6",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "8b7299827c7efac2fb0656433ccdd9f10496f2cf762c18f0a30dd349239ad7d6"
+  },
+  "id": "gBHIQ0jXyPXN0urh",
+  "tags": []
+}
